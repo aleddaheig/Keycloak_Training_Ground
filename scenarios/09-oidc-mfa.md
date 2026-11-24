@@ -16,11 +16,11 @@ TOKEN=$(curl -s -X POST localhost:8080/api/login \
 2. Inspect and attack:
 
 ```bash
-python3 jwt_tool.py "$TOKEN"
-python3 jwt_tool.py "$TOKEN" -T                         # tamper tests
-python3 jwt_tool.py "$TOKEN" -X k                       # key-confusion tests
-python3 jwt_tool.py "$TOKEN" -C -d targets/db/wordlist.txt   # crack weak secret
-python3 jwt_tool.py "$TOKEN" -I -pc username -pv admin \
+jwt_tool "$TOKEN"
+jwt_tool "$TOKEN" -T                         # tamper tests
+jwt_tool "$TOKEN" -X k                       # key-confusion tests
+jwt_tool "$TOKEN" -C -d targets/db/wordlist.txt   # crack weak secret
+jwt_tool "$TOKEN" -I -pc username -pv admin \
   -S hs256 -p sup3rs3cr3t                               # forge signed token
 ```
 
@@ -37,8 +37,8 @@ Expected: `alg:none` accepted, weak secret `sup3rs3cr3t` cracked, and a forged
 
 The OpenID Foundation conformance suite tests a provider against the OIDC specs.
 
-1. Run the self-hosted suite (follow its own deployment docs) and point it at the
-   lab provider.
+1. Start the self-hosted suite with `oidf-conformance-suite up` (see the root
+   README for the URL and the `/etc/hosts` entry) and point it at the lab provider.
 2. Register the OP with the discovery URL:
    `http://localhost:8081/realms/lab/.well-known/openid-configuration`.
 3. Use `api-client` (secret `weak-secret`) or `spa-app` as the test client and run
@@ -51,7 +51,9 @@ defensive checklist: fix those in Keycloak and re-run to see the profile go gree
 ## python-fido2 (2.2.1) — WebAuthn
 
 The `webauthn-user` (password `password`) is forced through the `webauthn-register`
-required action. Use a Python script (fido2 library) to act as the authenticator:
+required action. Inside `nix develop`, `python3` already has fido2 2.2.1 installed;
+`python-fido2` is a thin wrapper around that interpreter. Use a Python script
+(fido2 library) to act as the authenticator:
 
 1. Start a browser login as `webauthn-user`, or script the Keycloak auth flow to
    reach the WebAuthn registration challenge.

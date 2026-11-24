@@ -1,4 +1,4 @@
-# 07 — Keycloak (reference 26.6.7) + kcadm.sh (26.6.7)
+# 07 — Keycloak (reference) + kcadm.sh
 
 Goal: learn the Keycloak admin/attack surface — realm discovery, client config
 audit, token issuance, and admin-CLI automation.
@@ -29,7 +29,7 @@ Walk the admin console (or kcadm below) and confirm each intentional weakness:
 7. **Weak demo passwords** — `admin`, `alice`, `bob`, `mfa-user`, `webauthn-user`
    all use `password`.
 
-## kcadm.sh (26.6.7)
+## kcadm.sh
 
 kcadm runs *inside* the Keycloak container. Authenticate to the master realm:
 

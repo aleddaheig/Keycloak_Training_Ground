@@ -3,9 +3,10 @@
 A self-contained, intentionally vulnerable training lab to practice the tooling
 listed below. It ships **vulnerable targets only** — a misconfigured **Keycloak**
 OIDC/SAML IdP, a vulnerable **Angular** SPA, a vulnerable **Go** REST backend and a
-seeded **PostgreSQL** database. The pentesting tools themselves are *not* packaged
-here: they run from your host (or your own tooling container) and point at the
-exposed ports.
+seeded **PostgreSQL** database. The target containers are not Nix-packaged; the
+host toolset is provided by the Nix flake in this repository (see
+[Tooling environment](#tooling-environment-nix-flake)) and points at the exposed
+ports.
 
 > ⚠️ **Do not expose this lab beyond localhost.** Every target contains real
 > vulnerabilities on purpose. Run it on an isolated machine/VM or inside a lab
@@ -40,10 +41,179 @@ curl http://localhost:8081/realms/lab/.well-known/openid-configuration
 open http://localhost:4200
 ```
 
+## Tooling environment (Nix flake)
+
+[`flake.nix`](flake.nix) packages the complete tool table below for
+`x86_64-linux` and `aarch64-linux`. The lab itself is still started with Docker
+Compose; the flake only provides the tools. Custom upstream artifacts are
+hash-pinned, and [`flake.lock`](flake.lock) pins nixpkgs to the revision used for
+the build.
+
+### Prerequisites
+
+- Nix with flakes enabled. Both Fedora 44 and Kali work; a multi-user install is
+  recommended.
+- Docker (or Podman with a Docker-compatible `docker compose`) for the lab and
+  the OIDF Conformance Suite.
+- Burp Suite installed separately (proprietary; see [Burp Suite](#burp-suite)).
+
+Enable flakes once:
+
+```bash
+mkdir -p ~/.config/nix
+echo 'experimental-features = nix-command flakes' >> ~/.config/nix/nix.conf
+```
+
+### Use
+
+```bash
+nix develop                 # shell with every tool on PATH
+nix run .#nmap -- -sV localhost
+nix run .#schemathesis -- --help
+nix profile install .#nmap  # optional: install one tool globally
+```
+
+`nix develop` exports `BURP_EXTENSIONS`, `NUCLEI_TEMPLATES_DIR` and
+`OIDF_CONFORMANCE_HOME`, and prints those paths. The scenarios assume
+`docker compose up -d` is already running. The shell's `python3` is built with
+fido2 2.2.1, so scenario 09's WebAuthn scripts can `import fido2` directly;
+`python-fido2` runs that same interpreter.
+
+### Versions
+
+| Area | Tool | Version | Source / note |
+|---|---|---|---|
+| Proxy | Burp Suite | 2026.11.1 | wrapper around your local install; not redistributed |
+| Proxy | mitmproxy | 12.3.1 | nixpkgs |
+| Burp ext. | Autorize | 1.9.4 | BApp Store JAR, hash-pinned |
+| Burp ext. | JWT Editor | 2.6.2 | BApp Store JAR, hash-pinned |
+| Burp ext. | SAML Raider | 2.5.2 | BApp Store JAR, hash-pinned |
+| Burp ext. | OAUTHScan | 1.2 | built from `akabe1/OAUTHScan` |
+| Burp ext. | Param Miner | 1.59 | BApp Store JAR, hash-pinned |
+| Burp ext. | Turbo Intruder | 2.0.1 | BApp Store JAR, hash-pinned |
+| Recon | nmap | 7.991 | nixpkgs |
+| Recon | subfinder | 2.17.0 | nixpkgs |
+| Recon | httpx | 1.12.0 | nixpkgs |
+| Recon | katana | 1.8.0 | nixpkgs |
+| Recon | testssl.sh | 3.2.5 | nixpkgs |
+| Fuzz | ffuf | 2.3.0 | nixpkgs |
+| Fuzz | Arjun | 2.2.7-unstable-2025-02-20 | nixpkgs |
+| Fuzz | Schemathesis | 4.33.4 | custom (not in nixpkgs) |
+| Vuln scan | Nuclei | 3.11.1 | nixpkgs |
+| Vuln scan | nuclei-templates | 10.5.2 | nixpkgs |
+| Vuln scan | sqlmap | 1.10.11 | nixpkgs |
+| SAST | Semgrep | 1.180.0 | nixpkgs |
+| SAST | source-map-explorer | 2.5.3 | custom (not in nixpkgs) |
+| Keycloak | Keycloak (reference) | 26.7.0 | custom pin, matches lab compose |
+| Keycloak | kcadm.sh | 26.7.0 | same package as Keycloak |
+| Cracking | hashcat | 7.1.2 | nixpkgs |
+| OIDC | jwt_tool | 2.3.0 | custom (not in nixpkgs) |
+| OIDC | OIDF Conformance Suite | 5.3.4 | custom Docker Compose launcher |
+| MFA | python-fido2 | 2.2.1 | nixpkgs `python3Packages.fido2` |
+| MFA | oathtool | 2.6.15 | nixpkgs |
+
+**Version policy.** nixpkgs is pinned by revision in `flake.nix`/`flake.lock`,
+so `nix flake update` does not change any nixpkgs-provided tool. Change the
+revision deliberately when you want to upgrade. Only tools missing from nixpkgs
+keep custom expressions: `jwt_tool`, Schemathesis (plus its Python
+dependencies), source-map-explorer, Burp/extensions, and the OIDF launcher.
+Keycloak is a small override to 26.7.0 so the reference matches the lab compose.
+Burp itself remains user-supplied.
+
+The packaged `jwt_tool` is patched for Python 3.14's stricter `configparser` and
+uses absolute store paths for its bundled wordlists. On first use it creates
+`~/.jwt_tool/jwtconf.ini` and continues with the requested operation; incomplete
+configs left by older failed runs are backed up to `jwtconf.ini.broken` and
+rebuilt automatically. Note that jwt_tool 2.3.0 itself exits with status 1 after
+inspect/offline operations.
+
+### Burp Suite
+
+Burp is proprietary and is never put in the Nix store. The `burp` wrapper finds
+your install via `BURP_JAR`, `BURP_HOME` or `BURP_BIN`, or the usual install
+locations:
+
+```bash
+export BURP_JAR="$HOME/BurpSuiteProfessional/burpsuite_pro.jar"
+burp
+```
+
+The six extensions are pinned and exposed as a directory:
+
+```bash
+burp-extensions             # prints the JAR directory
+# or: echo "$BURP_EXTENSIONS"
+```
+
+Load each JAR from Burp's **Extensions → Installed → Add** dialog. Param Miner
+and Turbo Intruder require Burp 2025.x or newer (`MinPlatformVersion 27`).
+The wrapper uses Java 21; override it with `BURP_JAVA` if your Burp build needs a
+different JDK.
+
+### Keycloak reference and kcadm
+
+```bash
+keycloak-reference          # 26.7.0 on http://localhost:8082, admin/admin
+kcadm config credentials --server http://localhost:8081 --realm master \
+  --user admin --password admin
+kcadm get users -r lab
+```
+
+`keycloak-reference` copies the distribution into
+`$XDG_DATA_HOME/keycloak-reference` on first run so Keycloak can write its data
+and config. Set `KEYCLOAK_HTTP_PORT` to change the port. `kcadm` is the same
+26.7.0 build and can point at either the lab (8081) or the reference (8082).
+
+### OIDF Conformance Suite
+
+```bash
+oidf-conformance-suite up
+# https://localhost.emobix.co.uk:8443
+# add: 127.0.0.1 localhost.emobix.co.uk  to /etc/hosts
+oidf-conformance-suite logs
+oidf-conformance-suite down     # or: reset (also removes the MongoDB volume)
+```
+
+The launcher writes compose state to `$XDG_DATA_HOME/oidf-conformance-suite` and
+uses the official 5.3.4 server/nginx images pinned by digest plus `mongo:6.0.13`.
+It needs Docker Compose v2 (or `docker-compose`). Ports default to 8443/8444;
+override with `OIDF_HTTPS_PORT` / `OIDF_MTLS_PORT`. To upgrade the suite, update
+the image digests in [`nix/tools/oidc-mfa.nix`](nix/tools/oidc-mfa.nix).
+
+### Nuclei templates and subfinder
+
+The pinned templates are in the store, so do not rely on
+`nuclei -update-templates` (it writes to `$HOME`):
+
+```bash
+nuclei -t "$NUCLEI_TEMPLATES_DIR" -u http://localhost:8080
+nuclei -t "$NUCLEI_TEMPLATES_DIR" -l urls.txt
+```
+
+`subfinder` reads API keys from `~/.config/subfinder/provider-config.yaml` as
+usual; the binary itself is fully self-contained.
+
+### Reproducibility
+
+```bash
+nix flake check --no-build    # evaluate every package and the devShell
+nix flake update              # keeps the revision-pinned nixpkgs versions
+```
+
+- `flake.lock` pins nixpkgs revision `2786a2a72088ecf32aea5b3ec52099e6a7cff78f`
+  (2026-11-21).
+- Custom packages pin their upstream sources with SHA-256; nixpkgs itself is
+  pinned by `flake.lock`, and the OIDF images are pinned by digest.
+- nixpkgs handles the per-architecture build for both supported systems.
+- The flake also exports `overlays.default` for use from NixOS/home-manager:
+  `nixpkgs.overlays = [ inputs.pentest-toolset.overlays.default ];`.
+
 ## What's inside
 
 ```
 .
+├── flake.nix / flake.lock    # reproducible host toolset
+├── nix/                      # package expressions and wrappers
 ├── docker-compose.yml        # orchestration + ports
 ├── Makefile                  # up/down/build/logs helpers
 ├── targets/
