@@ -1,0 +1,11 @@
+{
+  "featureFlags": {
+    "adminPanel": true,
+    "checkout": true
+  },
+  "analytics": {
+    "trackingId": "UA-000000-1",
+    "apiKey": "AKIAIOSFODNN7EXAMPLE"
+  },
+  "comment": "Runtime config shipped to the browser — visible to anyone who fetches /assets/config.json"
+}

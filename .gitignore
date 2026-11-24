@@ -1,0 +1,6 @@
+.env
+node_modules/
+dist/
+targets/angular-app/.angular/
+*.map
+*.log

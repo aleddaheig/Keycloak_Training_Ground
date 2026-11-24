@@ -1,0 +1,17 @@
+password
+admin123
+sup3rs3cr3t
+weak-secret
+hunter2
+guest
+secret
+letmein
+qwerty
+123456
+welcome
+password1
+admin
+root
+toor
+iloveyou
+monkey

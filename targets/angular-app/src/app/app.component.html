@@ -1,0 +1,50 @@
+<div class="container">
+  <header>
+    <h1>🛒 Lab Store</h1>
+    <p class="hint">
+      Vulnerable Angular SPA — used for Semgrep, source-map-explorer, Burp, JWT and XSS training.
+    </p>
+  </header>
+
+  <section class="card">
+    <h2>Login</h2>
+    <div class="row">
+      <input #u placeholder="username" value="admin" />
+      <input #p type="password" placeholder="password" value="password" />
+      <button (click)="login(u.value, p.value)">Login</button>
+      <button (click)="forgeAdminToken()">Simulate forged JWT</button>
+    </div>
+    <p class="msg" *ngIf="message">{{ message }}</p>
+    <p *ngIf="currentUser">
+      Logged in as <b>{{ currentUser.username }}</b> (role: {{ currentUser.role }})
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Search products</h2>
+    <input (input)="onSearch($any($event.target).value)" placeholder="search term" />
+    <!-- DOM XSS sink: user-controlled input rendered as HTML. Try <img src=x onerror=alert(1)> -->
+    <div>Preview (XSS sink): <span [innerHTML]="search"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Products</h2>
+    <ul>
+      <li *ngFor="let p of products">
+        <strong>{{ p.name }}</strong> — <span [innerHTML]="p.description"></span> ({{ p.price }} €)
+      </li>
+    </ul>
+  </section>
+
+  <section class="card admin" *ngIf="isAdmin">
+    <h2>Admin panel (client-side gate only)</h2>
+    <p>This panel is hidden with <code>*ngIf</code>, not with server-side authorization.</p>
+    <button (click)="loadUsers()">Load all users (incl. passwords)</button>
+    <pre>{{ users | json }}</pre>
+  </section>
+
+  <footer>
+    Secrets are intentionally committed to the bundle — see <code>src/app/secrets.ts</code> and
+    the exposed <code>.js.map</code> files.
+  </footer>
+</div>

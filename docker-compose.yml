@@ -1,0 +1,81 @@
+# Security Sandbox / Training Ground
+# ==================================
+# Only vulnerable TARGETS are shipped here. The pentesting tools (Burp, mitmproxy,
+# nuclei, sqlmap, hashcat, ...) run from your host or from your own tooling image
+# and simply point at the ports below. No tooling images are included by design.
+#
+# Ports (host -> container)
+#   4200 -> angular-app  (vulnerable SPA, nginx)
+#   8080 -> go-backend   (vulnerable REST API, Go)
+#   8081 -> keycloak     (misconfigured OIDC/SAML identity provider)
+#   5432 -> db           (PostgreSQL, exposed on purpose for direct DB training)
+
+name: pentest-lab
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lab-db
+    environment:
+      POSTGRES_DB: sandbox
+      POSTGRES_USER: sandbox
+      POSTGRES_PASSWORD: password
+    volumes:
+      - ./targets/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432" # exposed deliberately: direct-DB scenarios (password reuse, sqlmap)
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U sandbox -d sandbox" ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [ lab ]
+
+  go-backend:
+    build: ./targets/go-backend
+    container_name: lab-go-backend
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: sandbox
+      DB_PASSWORD: password
+      DB_NAME: sandbox
+      JWT_SECRET: "sup3rs3cr3t" # intentionally weak: jwt_tool / hashcat target
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    networks: [ lab ]
+
+  angular-app:
+    build: ./targets/angular-app
+    container_name: lab-angular-app
+    depends_on:
+      - go-backend
+    ports:
+      - "4200:80"
+    networks: [ lab ]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.0
+    container_name: lab-keycloak
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8080
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: "8081"
+    volumes:
+      - ./targets/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "8081:8080"
+    networks: [ lab ]
+
+networks:
+  lab:
+    driver: bridge

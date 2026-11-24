@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: lab-go-backend (intended contract)
+  version: 1.0.0
+  description: >-
+    The "documented" API contract used by Schemathesis to fuzz the live backend.
+    The real implementation deviates from this contract (SQLi, IDOR, extra hidden
+    params), which is exactly what the fuzzing is meant to expose.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/users:
+    get:
+      parameters:
+        - name: include
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: list of users
+  /api/users/{id}:
+    get:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: single user
+        "404":
+          description: not found
+  /api/products:
+    get:
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: list of products
+  /api/order/{id}:
+    get:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: single order
+        "404":
+          description: not found
+  /api/login:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: token issued
+        "401":
+          description: invalid credentials
