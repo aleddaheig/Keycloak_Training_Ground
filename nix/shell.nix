@@ -43,5 +43,6 @@ pkgs.mkShell {
     echo "  Nuclei templates:  $NUCLEI_TEMPLATES_DIR"
     echo "  OIDF suite:        oidf-conformance-suite up"
     echo "  Keycloak reference: keycloak-reference  (port 8082)"
+    echo "  Request cap:       5 req/s (ffuf, arjun, httpx, katana, nuclei, schemathesis, sqlmap, subfinder)"
   '';
 }

@@ -29,6 +29,7 @@ Default credentials (all intentionally weak):
 ## Quick start
 
 ```bash
+docker login registry.redhat.io  # Red Hat build of Keycloak image
 docker compose up -d --build     # or: make up
 docker compose ps
 ```
@@ -79,6 +80,30 @@ nix profile install .#nmap  # optional: install one tool globally
 fido2 2.2.1, so scenario 09's WebAuthn scripts can `import fido2` directly;
 `python-fido2` runs that same interpreter.
 
+### Request rate
+
+The flake wraps every tool that has a requests-per-second setting so it defaults
+to **5 requests per second**, which keeps the localhost targets responsive:
+
+| Tool | Option injected |
+|---|---|
+| ffuf | `-rate 5` |
+| Arjun | `--rate-limit 5` |
+| httpx | `-rl 5` |
+| katana | `-rl 5` |
+| nuclei | `-rl 5` |
+| Schemathesis | `--rate-limit 5/s` (only after `run` / `fuzz`) |
+| sqlmap | `--delay 0.2` (0.2 s between requests) |
+| subfinder | `-rl 5` |
+
+The wrapper keeps the normal command line (for example
+`nix run .#nuclei -- -u http://localhost:8080`), prepends the option, and
+delegates to the original binary. Passing the tool's own option later still
+wins, so `nuclei -rl 100 ...` overrides the default for a single run. Tools
+without a requests-per-second setting are unchanged; in particular nmap's
+`--max-rate` is expressed in packets per second, so it is not capped. The
+default lives in [`nix/lib/rate-limit.nix`](nix/lib/rate-limit.nix).
+
 ### Versions
 
 | Area | Tool | Version | Source / note |
@@ -104,8 +129,8 @@ fido2 2.2.1, so scenario 09's WebAuthn scripts can `import fido2` directly;
 | Vuln scan | sqlmap | 1.10.11 | nixpkgs |
 | SAST | Semgrep | 1.180.0 | nixpkgs |
 | SAST | source-map-explorer | 2.5.3 | custom (not in nixpkgs) |
-| Keycloak | Keycloak (reference) | 26.7.0 | custom pin, matches lab compose |
-| Keycloak | kcadm.sh | 26.7.0 | same package as Keycloak |
+| Keycloak | Keycloak (reference) | 26.6.7 | Red Hat build, matches lab compose |
+| Keycloak | kcadm.sh | 26.6.7 | same Red Hat build as Keycloak |
 | Cracking | hashcat | 7.1.2 | nixpkgs |
 | OIDC | jwt_tool | 2.3.0 | custom (not in nixpkgs) |
 | OIDC | OIDF Conformance Suite | 5.3.4 | custom Docker Compose launcher |
@@ -117,8 +142,8 @@ so `nix flake update` does not change any nixpkgs-provided tool. Change the
 revision deliberately when you want to upgrade. Only tools missing from nixpkgs
 keep custom expressions: `jwt_tool`, Schemathesis (plus its Python
 dependencies), source-map-explorer, Burp/extensions, and the OIDF launcher.
-Keycloak is a small override to 26.7.0 so the reference matches the lab compose.
-Burp itself remains user-supplied.
+Keycloak is a small override to the Red Hat build 26.6.7 so the reference and
+`kcadm` match the lab compose image. Burp itself remains user-supplied.
 
 The packaged `jwt_tool` is patched for Python 3.14's stricter `configparser` and
 uses absolute store paths for its bundled wordlists. On first use it creates
@@ -153,16 +178,23 @@ different JDK.
 ### Keycloak reference and kcadm
 
 ```bash
-keycloak-reference          # 26.7.0 on http://localhost:8082, admin/admin
+keycloak-reference          # Red Hat build 26.6.7 on http://localhost:8082, admin/admin
 kcadm config credentials --server http://localhost:8081 --realm master \
   --user admin --password admin
 kcadm get users -r lab
 ```
 
-`keycloak-reference` copies the distribution into
-`$XDG_DATA_HOME/keycloak-reference` on first run so Keycloak can write its data
-and config. Set `KEYCLOAK_HTTP_PORT` to change the port. `kcadm` is the same
-26.7.0 build and can point at either the lab (8081) or the reference (8082).
+`keycloak-reference` copies the Red Hat build of Keycloak 26.6.7 distribution
+into `$XDG_DATA_HOME/keycloak-reference` on first run so Keycloak can write its
+data and config. Set `KEYCLOAK_HTTP_PORT` to change the port. `kcadm` is the
+same 26.6.7 build and can point at either the lab (8081) or the reference
+(8082). The lab container uses the matching
+`registry.redhat.io/rhbk/keycloak-rhel9:26.6.7` image, which requires a Red Hat
+registry login (`docker login registry.redhat.io`).
+
+The reference distribution is fetched from the Red Hat Maven repository
+(`keycloak-quarkus-dist-26.6.7.redhat-00003.zip`) and hash-pinned in
+[`nix/tools/keycloak.nix`](nix/tools/keycloak.nix).
 
 ### OIDF Conformance Suite
 

@@ -58,15 +58,17 @@ services:
     networks: [ lab ]
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.7.0
+    # Red Hat build of Keycloak 26.6.7 (subscription image: log in with
+    # `docker login registry.redhat.io` before `docker compose up`).
+    image: registry.redhat.io/rhbk/keycloak-rhel9:26.6.7
     container_name: lab-keycloak
     command:
       - start-dev
       - --import-realm
       - --http-port=8080
     environment:
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME: localhost
       KC_HOSTNAME_PORT: "8081"
